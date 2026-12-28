@@ -1,0 +1,17 @@
+cmake_minimum_required(VERSION 3.14)
+project(movecheck_consumer LANGUAGES C)
+
+add_executable(consumer main.c)
+if(USE_PKG_CONFIG)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(MC REQUIRED movecheck)
+    # Ask for static usage requirements so that Libs.private is tested.
+    target_include_directories(consumer PRIVATE ${MC_STATIC_INCLUDE_DIRS})
+    target_link_directories(consumer PRIVATE ${MC_STATIC_LIBRARY_DIRS})
+    target_link_libraries(consumer PRIVATE ${MC_STATIC_LIBRARIES})
+else()
+    find_package(movecheck 0.1 CONFIG REQUIRED)
+    target_link_libraries(consumer PRIVATE movecheck::movecheck)
+endif()
+enable_testing()
+add_test(NAME run_consumer COMMAND consumer)

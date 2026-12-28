@@ -12,12 +12,14 @@ else()
     set(MOVECHECK_TOP_LEVEL OFF)
 endif()
 
+option(MOVECHECK_INSTALL "Install the library, headers and package metadata" ${MOVECHECK_TOP_LEVEL})
 option(MOVECHECK_BUILD_TESTS "Build unit and property tests" ${MOVECHECK_TOP_LEVEL})
 option(MOVECHECK_BUILD_TOOLS "Build the mcsim evaluation simulator" ${MOVECHECK_TOP_LEVEL})
 option(MOVECHECK_BUILD_FUZZ "Build the libFuzzer target (clang only)" OFF)
 option(MOVECHECK_SANITIZE "Build with AddressSanitizer + UndefinedBehaviorSanitizer" OFF)
 option(MOVECHECK_WERROR "Treat warnings as errors" OFF)
 
+include(GNUInstallDirs)
 include(cmake/MovecheckWarnings.cmake)
 
 add_library(movecheck
@@ -27,7 +29,9 @@ add_library(movecheck
     src/rate.c)
 add_library(movecheck::movecheck ALIAS movecheck)
 
-target_include_directories(movecheck PUBLIC ${PROJECT_SOURCE_DIR}/include)
+target_include_directories(movecheck PUBLIC
+    "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>"
+    "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>")
 set_target_properties(movecheck PROPERTIES
     C_STANDARD 99
     C_STANDARD_REQUIRED ON
@@ -66,4 +70,44 @@ if(MOVECHECK_BUILD_TOOLS)
 endif()
 if(MOVECHECK_BUILD_FUZZ)
     add_subdirectory(fuzz)
+endif()
+
+if(MOVECHECK_INSTALL)
+    include(CMakePackageConfigHelpers)
+    set(movecheck_cmake_dir "${CMAKE_INSTALL_LIBDIR}/cmake/movecheck")
+    install(TARGETS movecheck EXPORT movecheckTargets
+        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+        LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+        ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+    install(DIRECTORY include/ DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}"
+        FILES_MATCHING PATTERN "*.h")
+
+    configure_package_config_file(cmake/movecheckConfig.cmake.in
+        "${CMAKE_CURRENT_BINARY_DIR}/movecheckConfig.cmake"
+        INSTALL_DESTINATION "${movecheck_cmake_dir}")
+    if(PROJECT_VERSION_MAJOR EQUAL 0)
+        set(movecheck_version_compat SameMinorVersion)
+    else()
+        set(movecheck_version_compat SameMajorVersion)
+    endif()
+    write_basic_package_version_file(
+        "${CMAKE_CURRENT_BINARY_DIR}/movecheckConfigVersion.cmake"
+        VERSION "${PROJECT_VERSION}" COMPATIBILITY "${movecheck_version_compat}")
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/movecheckConfig.cmake"
+                  "${CMAKE_CURRENT_BINARY_DIR}/movecheckConfigVersion.cmake"
+        DESTINATION "${movecheck_cmake_dir}")
+    install(EXPORT movecheckTargets NAMESPACE movecheck::
+        DESTINATION "${movecheck_cmake_dir}")
+
+    # Derive the prefix from the installed .pc file, including multiarch libdirs.
+    file(RELATIVE_PATH movecheck_pc_prefix "${CMAKE_INSTALL_FULL_LIBDIR}/pkgconfig"
+        "${CMAKE_INSTALL_PREFIX}")
+    file(RELATIVE_PATH movecheck_pc_libdir "${CMAKE_INSTALL_PREFIX}" "${CMAKE_INSTALL_FULL_LIBDIR}")
+    file(RELATIVE_PATH movecheck_pc_incdir "${CMAKE_INSTALL_PREFIX}" "${CMAKE_INSTALL_FULL_INCLUDEDIR}")
+    if(UNIX AND NOT APPLE)
+        set(movecheck_pc_private "-lm")
+    endif()
+    configure_file(cmake/movecheck.pc.in movecheck.pc @ONLY)
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/movecheck.pc"
+        DESTINATION "${CMAKE_INSTALL_LIBDIR}/pkgconfig")
 endif()
