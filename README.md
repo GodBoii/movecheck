@@ -512,6 +512,21 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
+To install the headers and library after building, run
+`cmake --install build --prefix /your/prefix` (add `--config Release` for
+multi-config generators). Set `CMAKE_PREFIX_PATH` to that prefix in a consumer:
+
+```cmake
+find_package(movecheck 0.1 CONFIG REQUIRED)
+target_link_libraries(your_target PRIVATE movecheck::movecheck)
+```
+
+For pkg-config, add the installed `lib/pkgconfig` directory (or the
+corresponding multiarch directory) to `PKG_CONFIG_PATH` and use
+`pkg-config --cflags --libs movecheck`; use `--static` for a static link.
+`MOVECHECK_INSTALL` defaults to on for a standalone build and off when added
+with `add_subdirectory`.
+
 Options: `MOVECHECK_BUILD_TESTS`, `MOVECHECK_WERROR`,
 `MOVECHECK_SANITIZE` (ASan+UBSan), `MOVECHECK_BUILD_FUZZ` (clang/libFuzzer),
 `MOVECHECK_BUILD_TOOLS` (the `mcsim` simulator).

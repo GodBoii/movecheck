@@ -1,0 +1,10 @@
+prefix=${pcfiledir}/@movecheck_pc_prefix@
+libdir=${prefix}/@movecheck_pc_libdir@
+includedir=${prefix}/@movecheck_pc_incdir@
+
+Name: movecheck
+Description: @PROJECT_DESCRIPTION@
+Version: @PROJECT_VERSION@
+Libs: -L${libdir} -lmovecheck
+Libs.private: @movecheck_pc_private@
+Cflags: -I${includedir}

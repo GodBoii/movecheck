@@ -52,6 +52,23 @@ jobs:
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure --timeout 120
 
+      - name: Test installed CMake package
+        shell: bash
+        run: |
+          cmake --install build --config Release --prefix "$RUNNER_TEMP/movecheck-stage"
+          cmake -E rename "$RUNNER_TEMP/movecheck-stage" "$RUNNER_TEMP/movecheck-install"
+          cmake -S tests/installed -B build-consumer -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/movecheck-install"
+          cmake --build build-consumer --config Release
+          ctest --test-dir build-consumer -C Release --output-on-failure
+      - name: Test installed pkg-config package
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          export PKG_CONFIG_PATH="$(dirname "$(find "$RUNNER_TEMP/movecheck-install" -name movecheck.pc)")"
+          cmake -S tests/installed -B build-pkg-consumer -DUSE_PKG_CONFIG=ON
+          cmake --build build-pkg-consumer --config Release
+          ctest --test-dir build-pkg-consumer -C Release --output-on-failure
+
   sanitizers:
     name: asan-ubsan
     runs-on: ubuntu-24.04
